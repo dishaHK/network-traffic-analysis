@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Sign up | Network Traffic Analysis{% endblock %}
+{% block content %}
+<div class="auth">
+  <main class="card" id="card">
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l7 3.5v6c0 5-3.2 8.7-7 10.5-3.8-1.8-7-5.5-7-10.5v-6L12 2z"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/></svg>
+      </span>
+      <span>NetPulse</span>
+      <span class="brand-sub">SOC</span>
+    </div>
+    <div class="status"><span class="dot"></span>New account</div>
+    <h1>Create your account</h1>
+    <p class="sub">Sign up to capture traffic, upload PCAP files and export reports.</p>
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="email">Email address</label>
+        <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="pw">Password</label>
+        <div class="wrap">
+          <input type="password" id="pw" class="has-eye" placeholder="At least 8 characters" autocomplete="new-password" required>
+          <button type="button" class="eye" id="eye" aria-label="Show password">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <p class="hint" id="hint">Use letters, numbers and symbols.</p>
+      </div>
+      <div class="field">
+        <label for="pw2">Confirm password</label>
+        <input type="password" id="pw2" placeholder="Type it again" autocomplete="new-password" required>
+      </div>
+      <p class="msg" id="msg" role="alert"></p>
+      <button type="submit" class="btn primary" id="btn">Create account</button>
+    </form>
+    <p class="foot">Already have an account? <a href="/">Log in</a></p>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const pw = document.getElementById('pw'), pw2 = document.getElementById('pw2'), eye = document.getElementById('eye');
+const bars = document.querySelectorAll('.meter i'), hint = document.getElementById('hint');
+const msg = document.getElementById('msg'), btn = document.getElementById('btn'), card = document.getElementById('card');
+
+eye.addEventListener('click', () => {
+  const show = pw.type === 'password';
+  pw.type = pw2.type = show ? 'text' : 'password';
+  eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  eye.style.color = show ? 'var(--cyan)' : '';
+});
+
+pw.addEventListener('input', () => {
+  const v = pw.value; let s = 0;
+  if (v.length >= 8) s++;
+  if (v.length >= 12) s++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+  if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+  const colors = ['', '#ff4757', '#ffb547', '#4f86ff', '#22f099'], labels = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'];
+  bars.forEach((b, i) => b.style.background = i < s ? colors[s] : '');
+  hint.textContent = v ? labels[s] + (s ? ' password' : '') : 'Use letters, numbers and symbols.';
+});
+
+function fail(text) {
+  msg.className = 'msg'; msg.textContent = text;
+  card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+}
+
+document.getElementById('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = document.getElementById('email').value.trim();
+  if (!email.includes('@')) return fail('Enter a valid email address.');
+  if (pw.value.length < 8) return fail('Password must be at least 8 characters.');
+  if (pw.value !== pw2.value) return fail('The two passwords do not match.');
+  btn.disabled = true; btn.textContent = 'Creating account...'; msg.textContent = '';
+  try {
+    const res = await fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw.value }) });
+    const data = await res.json();
+    if (data.success) {
+      msg.className = 'msg ok'; msg.textContent = 'Account created. Taking you to the login page...';
+      setTimeout(() => location.href = '/', 1200);
+    } else {
+      fail(data.message || 'Could not create the account.');
+      btn.disabled = false; btn.textContent = 'Create account';
+    }
+  } catch (err) {
+    fail('Cannot reach the server. Make sure main.py is running.');
+    btn.disabled = false; btn.textContent = 'Create account';
+  }
+});
+</script>
+{% endblock %}

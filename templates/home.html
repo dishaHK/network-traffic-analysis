@@ -1,0 +1,379 @@
+{% extends "base.html" %}
+{% block title %}Home | Network Traffic Analysis{% endblock %}
+{% block content %}
+<main class="page">
+  <section class="hero">
+    <div>
+      <div class="status" id="hero-status"><span class="dot"></span><span id="hero-status-text">Checking engine status...</span></div>
+      <h1 class="big">Network traffic <span>defense &amp; analysis</span></h1>
+      <p class="sub">Monitor live packets in real time, dissect saved PCAP captures, and catch floods, port scans, and ML anomalies in one dark-ops workspace.</p>
+      <div class="cta">
+        <a href="/dashboard" class="btn primary"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Start live capture</a>
+        <a href="/pcap" class="btn line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg>Analyze a PCAP</a>
+      </div>
+    </div>
+    <div class="feed" aria-label="Sample packet feed">
+      <div class="feed-head">
+        <span class="feed-title"><span class="feed-dots" aria-hidden="true"><i></i><i></i><i></i></span>Telemetry preview stream</span>
+        <b id="rate">0 pkt/s</b>
+      </div>
+      <div class="rows" id="rows"></div>
+      <div class="feed-foot"><span>Packets <b id="cnt">0</b></span><span class="red">Flagged <b id="flag">0</b></span></div>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Security overview metrics">
+    <div class="panel stat"><h2>Total incidents</h2><p id="ov-total">0</p></div>
+    <div class="panel stat"><h2>Needs review</h2><p id="ov-open">0</p></div>
+    <div class="panel stat"><h2>ML detections</h2><p id="ov-ml">0</p></div>
+    <div class="panel stat"><h2>High severity</h2><p id="ov-high">0</p></div>
+  </section>
+
+  <section class="carousel-section" aria-roledescription="carousel" aria-label="Platform capabilities spotlight">
+    <div class="carousel" id="cap-carousel" tabindex="0">
+      <div class="carousel-bar">
+        <div class="carousel-label"><span class="dot"></span><span id="c-topic">Capability spotlight</span></div>
+        <div class="carousel-controls">
+          <button type="button" class="c-btn" id="c-prev" aria-label="Previous slide">&#8592;</button>
+          <button type="button" class="c-btn" id="c-play" aria-label="Pause carousel" title="Pause auto-advance">&#10074;&#10074;</button>
+          <button type="button" class="c-btn" id="c-next" aria-label="Next slide">&#8594;</button>
+        </div>
+      </div>
+
+      <div class="carousel-viewport">
+        <div class="carousel-track" id="c-track">
+          <article class="c-slide" data-topic="01 / Live Capture Engine">
+            <div class="c-slide-grid">
+              <div>
+                <span class="c-badge green">LIVE CAPTURE ENGINE</span>
+                <h3>Real-time packet telemetry &amp; protocol visibility</h3>
+                <p>Streams packets per second, bandwidth throughput, active connections, top destination ports, and leading talkers via Socket.IO—with automatic simulated fallback when Npcap isn't elevated.</p>
+                <div class="c-actions">
+                  <span class="tag">Socket.IO Streaming</span>
+                  <span class="tag">Scapy Sniffer</span>
+                  <span class="tag">PDF Export</span>
+                </div>
+              </div>
+              <div class="c-visual">
+                <div class="c-visual-head"><span>CAPTURE ENGINE STATE</span><span id="sl-cap-badge" style="color:var(--green)">● READY</span></div>
+                <div class="c-metrics">
+                  <div class="c-metric green"><span>Capture mode</span><strong id="sl-cap-mode">Idle</strong></div>
+                  <div class="c-metric cyan"><span>Session packets</span><strong id="sl-cap-pkts">0</strong></div>
+                </div>
+                <div class="c-bars">
+                  <div class="c-bar-row"><span>HTTPS</span><div class="c-bar-track"><div class="c-bar-fill" style="width:74%;background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div><span>74%</span></div>
+                  <div class="c-bar-row"><span>DNS</span><div class="c-bar-track"><div class="c-bar-fill" style="width:18%;background:var(--blue)"></div></div><span>18%</span></div>
+                  <div class="c-bar-row"><span>TCP/UDP</span><div class="c-bar-track"><div class="c-bar-fill" style="width:8%;background:var(--violet)"></div></div><span>8%</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="c-slide" data-topic="02 / Threat Detection Radar">
+            <div class="c-slide-grid">
+              <div>
+                <span class="c-badge red">ACTIVE DEFENSE RADAR</span>
+                <h3>Instant DoS, SYN flood &amp; port scan alerting</h3>
+                <p>Per-second rule thresholds immediately surface volumetric floods, SYN bursts, and multi-port probes with severity badges, live toast alerts, and MITRE ATT&amp;CK mappings.</p>
+                <div class="c-actions">
+                  <span class="tag">T1498 DoS</span>
+                  <span class="tag">T1499.001 SYN Flood</span>
+                  <span class="tag">T1046 Port Scan</span>
+                  <span class="tag">T1110 Auth Lock</span>
+                </div>
+              </div>
+              <div class="c-visual">
+                <div class="c-visual-head"><span>SAVED DETECTIONS</span><span style="color:var(--red)">▲ SQLITE LOG</span></div>
+                <div class="c-metrics">
+                  <div class="c-metric red"><span>High severity</span><strong id="sl-high">0</strong></div>
+                  <div class="c-metric cyan"><span>Open review</span><strong id="sl-open">0</strong></div>
+                </div>
+                <div class="c-bars" id="sl-types">
+                  <div class="c-bar-row"><span>DoS / SYN</span><div class="c-bar-track"><div class="c-bar-fill" style="width:0%;background:var(--red)"></div></div><span>0</span></div>
+                  <div class="c-bar-row"><span>Port Scan</span><div class="c-bar-track"><div class="c-bar-fill" style="width:0%;background:var(--amber)"></div></div><span>0</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="c-slide" data-topic="03 / Isolation Forest ML">
+            <div class="c-slide-grid">
+              <div>
+                <span class="c-badge cyan">ML ANOMALY ENGINE</span>
+                <h3>Behavioral Isolation Forest catches subtle anomalies</h3>
+                <p>Every active source IP is scored each second across 6 features—packet rate, byte rate, SYN count, unique ports, unique hosts, and mean packet size—catching slow scans rules miss.</p>
+                <div class="c-actions">
+                  <span class="tag ml">Isolation Forest</span>
+                  <span class="tag">200 Estimators</span>
+                  <span class="tag">6 Features / sec</span>
+                </div>
+              </div>
+              <div class="c-visual">
+                <div class="c-visual-head"><span>ML MODEL TELEMETRY</span><span id="sl-ml-state" style="color:var(--cyan)">● ACTIVE</span></div>
+                <div class="c-metrics">
+                  <div class="c-metric cyan"><span>ML alerts</span><strong id="sl-ml-hits">0</strong></div>
+                  <div class="c-metric green"><span>Trees</span><strong id="sl-ml-trees">200</strong></div>
+                </div>
+                <div class="c-bars">
+                  <div class="c-bar-row"><span>Ports</span><div class="c-bar-track"><div class="c-bar-fill" style="width:86%;background:var(--cyan)"></div></div><span>T1046</span></div>
+                  <div class="c-bar-row"><span>Hosts</span><div class="c-bar-track"><div class="c-bar-fill" style="width:70%;background:var(--violet)"></div></div><span>T1018</span></div>
+                  <div class="c-bar-row"><span>SYN / PPS</span><div class="c-bar-track"><div class="c-bar-fill" style="width:54%;background:var(--green)"></div></div><span>T1499</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="c-slide" data-topic="04 / PCAP Forensics & Exports">
+            <div class="c-slide-grid">
+              <div>
+                <span class="c-badge blue">OFFLINE FORENSICS</span>
+                <h3>Deep PCAP inspection &amp; executive reporting</h3>
+                <p>Upload any <code>.pcap</code>, <code>.pcapng</code>, or <code>.cap</code> file up to 100 MB to inspect timelines, packet-size distributions, top talkers, saved threats, and exportable PDF &amp; CSV reports.</p>
+                <div class="c-actions">
+                  <span class="tag">Up to 100 MB</span>
+                  <span class="tag">PDF Reports</span>
+                  <span class="tag">Formula-safe CSV</span>
+                </div>
+              </div>
+              <div class="c-visual">
+                <div class="c-visual-head"><span>SESSION ANALYSES</span><span style="color:var(--green)">✓ READY</span></div>
+                <div class="c-metrics">
+                  <div class="c-metric green"><span>Cached PCAPs</span><strong id="sl-pcaps">0</strong></div>
+                  <div class="c-metric cyan"><span>Exports</span><strong>PDF / CSV</strong></div>
+                </div>
+                <div class="c-bars">
+                  <div class="c-bar-row"><span>.pcap</span><div class="c-bar-track"><div class="c-bar-fill" style="width:100%;background:var(--blue)"></div></div><span>OK</span></div>
+                  <div class="c-bar-row"><span>.pcapng</span><div class="c-bar-track"><div class="c-bar-fill" style="width:100%;background:var(--green)"></div></div><span>OK</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="c-progress"><div class="c-progress-bar" id="c-progress"></div></div>
+
+      <div class="carousel-footer">
+        <div class="c-dots" id="c-dots" role="tablist" aria-label="Select spotlight slide"></div>
+        <span class="c-counter" id="c-counter">1 / 4</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="two" aria-label="Live operational overview">
+    <div class="panel ops-panel">
+      <div class="ops-head">
+        <h2>Recent security alerts</h2>
+        <a href="/incidents" class="ops-link">Open incidents &rarr;</a>
+      </div>
+      <div class="ops-list" id="recent-alerts">
+        <p class="muted">Loading recent alerts...</p>
+      </div>
+    </div>
+
+    <div class="panel ops-panel">
+      <div class="ops-head">
+        <h2>Engine health &amp; recent PCAPs</h2>
+      </div>
+      <div class="health-grid">
+        <div class="health-pill"><span>Sniffer (Scapy)</span><strong id="h-scapy">-</strong></div>
+        <div class="health-pill"><span>ML Model</span><strong id="h-ml">-</strong></div>
+        <div class="health-pill"><span>Live Capture</span><strong id="h-cap">-</strong></div>
+      </div>
+      <div class="ops-list" id="recent-pcaps">
+        <p class="muted">No PCAP files analyzed in this session yet.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Simulated preview feed (decorative only) */
+(function () {
+  const rows = document.getElementById('rows'), cnt = document.getElementById('cnt'), flag = document.getElementById('flag'), rate = document.getElementById('rate');
+  const protos = ['HTTPS', 'HTTPS', 'TCP', 'UDP', 'DNS', 'HTTP', 'ICMP'];
+  const ip = () => `192.168.${1 + Math.random() * 3 | 0}.${2 + Math.random() * 250 | 0}`;
+  let n = 0, f = 0, perSec = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function add() {
+    const p = protos[Math.random() * protos.length | 0], threat = Math.random() < .06;
+    const r = document.createElement('div');
+    r.className = 'row' + (threat ? ' threat' : '');
+    r.innerHTML = `<span class="p ${p}">${p}</span><span>${ip()} &rarr; ${threat ? 'SYN flood' : ip()}</span><span>${40 + Math.random() * 1400 | 0} B</span>`;
+    rows.prepend(r);
+    while (rows.children.length > 14) rows.lastChild.remove();
+    cnt.textContent = ++n; perSec++;
+    if (threat) flag.textContent = ++f;
+  }
+  for (let i = 0; i < 10; i++) add();
+  if (!reduce) {
+    (function loop() { add(); setTimeout(loop, 180 + Math.random() * 320); })();
+    setInterval(() => { rate.textContent = perSec + ' pkt/s'; perSec = 0; }, 1000);
+  }
+})();
+
+/* Real SOC overview data */
+(function () {
+  async function loadOverview() {
+    try {
+      const res = await fetch('/api/overview');
+      if (!res.ok) return;
+      const d = await res.json();
+      const s = d.stats || {}, cap = d.capture || {}, c = d.capabilities || {};
+
+      document.getElementById('ov-total').textContent = (s.total || 0).toLocaleString();
+      document.getElementById('ov-open').textContent = (s.open || 0).toLocaleString();
+      document.getElementById('ov-ml').textContent = (s.ml || 0).toLocaleString();
+      document.getElementById('ov-high').textContent = (s.high || 0).toLocaleString();
+
+      const statusText = cap.running
+        ? `Live capture active (${cap.mode === 'demo' ? 'simulated' : 'live'})`
+        : `Signed in · ${c.scapy ? 'Scapy ready' : 'Demo mode'} · ${c.ml ? 'ML active' : 'Rules only'}`;
+      document.getElementById('hero-status-text').textContent = statusText;
+
+      document.getElementById('sl-cap-badge').textContent = cap.running ? '● RUNNING' : '● READY';
+      document.getElementById('sl-cap-mode').textContent = cap.running ? (cap.mode === 'demo' ? 'Simulated' : 'Live') : 'Idle';
+      document.getElementById('sl-cap-pkts').textContent = (cap.total_packets || 0).toLocaleString();
+      document.getElementById('sl-high').textContent = (s.high || 0).toLocaleString();
+      document.getElementById('sl-open').textContent = (s.open || 0).toLocaleString();
+      document.getElementById('sl-ml-hits').textContent = (s.ml || 0).toLocaleString();
+      document.getElementById('sl-ml-trees').textContent = c.ml_trees || 0;
+      document.getElementById('sl-ml-state').textContent = c.ml ? '● ACTIVE' : '● OFF';
+      document.getElementById('sl-pcaps').textContent = (d.recent_pcaps || []).length;
+
+      const byType = Object.entries(s.by_type || {}).slice(0, 3);
+      if (byType.length) {
+        const max = Math.max(...byType.map(([, v]) => v), 1);
+        document.getElementById('sl-types').innerHTML = byType.map(([k, v]) =>
+          `<div class="c-bar-row"><span>${esc(k.slice(0, 10))}</span><div class="c-bar-track"><div class="c-bar-fill" style="width:${Math.round(v / max * 100)}%;background:var(--red)"></div></div><span>${v}</span></div>`
+        ).join('');
+      }
+
+      const hScapy = document.getElementById('h-scapy');
+      hScapy.textContent = c.scapy ? 'Ready' : 'Demo only';
+      hScapy.className = c.scapy ? '' : 'warn';
+
+      const hMl = document.getElementById('h-ml');
+      hMl.textContent = c.ml ? `${c.ml_trees} trees` : 'Disabled';
+      hMl.className = c.ml ? '' : 'warn';
+
+      const hCap = document.getElementById('h-cap');
+      hCap.textContent = cap.running ? (cap.mode === 'demo' ? 'Simulated' : 'Capturing') : 'Idle';
+      hCap.className = cap.running ? 'hot' : '';
+
+      const alertsBox = document.getElementById('recent-alerts');
+      alertsBox.innerHTML = (d.recent_alerts || []).length
+        ? d.recent_alerts.map(a => `
+            <div class="ops-item">
+              <div class="ops-item-main">
+                <div class="ops-item-title">
+                  <span class="sev ${esc(a.severity)}">${esc(a.severity)}</span>
+                  <span>${esc(a.type)}</span>
+                  ${a.mitre ? `<span class="tag">${esc(a.mitre)}</span>` : ''}
+                  ${a.detector && a.detector.includes('ml') ? '<span class="tag ml">ML</span>' : ''}
+                </div>
+                <div class="ops-item-sub">${esc(a.ip || '-')} · ${esc(a.source || '')}</div>
+              </div>
+              <span class="muted" style="font-size:12px;white-space:nowrap">${esc(a.time || '')}</span>
+            </div>`).join('')
+        : '<p class="muted">No incidents recorded yet. Alerts from live capture, PCAP analysis, and login protection appear here.</p>';
+
+      const pcapsBox = document.getElementById('recent-pcaps');
+      pcapsBox.innerHTML = (d.recent_pcaps || []).length
+        ? d.recent_pcaps.map(p => `
+            <div class="ops-item">
+              <div class="ops-item-main">
+                <div class="ops-item-title"><span>${esc(p.filename)}</span><span class="tag">${p.total_packets.toLocaleString()} pkts</span></div>
+                <div class="ops-item-sub">${p.alerts} alert${p.alerts === 1 ? '' : 's'} detected</div>
+              </div>
+              <a class="btn line sm" href="/export/pcap/${esc(p.id)}">PDF</a>
+            </div>`).join('')
+        : '<p class="muted">No PCAP files analyzed in this session yet. Upload a capture to inspect packets and export a PDF report.</p>';
+    } catch (e) {}
+  }
+  loadOverview();
+  setInterval(loadOverview, 8000);
+})();
+
+/* Dynamic capability carousel */
+(function () {
+  const root = document.getElementById('cap-carousel');
+  if (!root) return;
+  const track = document.getElementById('c-track');
+  const slides = Array.from(track.children);
+  const dotsBox = document.getElementById('c-dots');
+  const counter = document.getElementById('c-counter');
+  const topic = document.getElementById('c-topic');
+  const bar = document.getElementById('c-progress');
+  const playBtn = document.getElementById('c-play');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DURATION = 5500;
+  let index = 0, paused = reduce, hovered = false, elapsed = 0, last = performance.now();
+
+  slides.forEach((s, i) => {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'c-dot' + (i === 0 ? ' active' : '');
+    d.setAttribute('aria-label', `Slide ${i + 1}: ${s.dataset.topic || ''}`);
+    d.addEventListener('click', () => go(i));
+    dotsBox.appendChild(d);
+  });
+  const dots = Array.from(dotsBox.children);
+
+  function go(next) {
+    index = (next + slides.length) % slides.length;
+    track.style.transform = `translate3d(-${index * 100}%, 0, 0)`;
+    dots.forEach((d, i) => d.classList.toggle('active', i === index));
+    counter.textContent = `${index + 1} / ${slides.length}`;
+    topic.textContent = slides[index].dataset.topic || 'Capability spotlight';
+    elapsed = 0;
+    bar.style.width = '0%';
+  }
+
+  function syncPlayBtn() {
+    playBtn.classList.toggle('paused', paused);
+    playBtn.innerHTML = paused ? '&#9654;' : '&#10074;&#10074;';
+    playBtn.setAttribute('aria-label', paused ? 'Play carousel' : 'Pause carousel');
+    playBtn.title = paused ? 'Resume auto-advance' : 'Pause auto-advance';
+  }
+
+  document.getElementById('c-prev').addEventListener('click', () => go(index - 1));
+  document.getElementById('c-next').addEventListener('click', () => go(index + 1));
+  playBtn.addEventListener('click', () => { paused = !paused; syncPlayBtn(); });
+  root.addEventListener('mouseenter', () => { hovered = true; });
+  root.addEventListener('mouseleave', () => { hovered = false; });
+  root.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') go(index - 1);
+    else if (e.key === 'ArrowRight') go(index + 1);
+  });
+
+  let startX = null;
+  root.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+  root.addEventListener('touchend', e => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 40) go(dx < 0 ? index + 1 : index - 1);
+    startX = null;
+  });
+
+  syncPlayBtn();
+  go(0);
+
+  function tick(now) {
+    const dt = now - last;
+    last = now;
+    if (!paused && !hovered) {
+      elapsed += dt;
+      bar.style.width = Math.min(100, (elapsed / DURATION) * 100) + '%';
+      if (elapsed >= DURATION) go(index + 1);
+    }
+    requestAnimationFrame(tick);
+  }
+  if (!reduce) requestAnimationFrame(tick);
+})();
+</script>
+{% endblock %}

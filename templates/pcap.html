@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}PCAP analysis | Network Traffic Analysis{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="top">
+    <div>
+      <h1>PCAP analysis</h1>
+      <div class="state" id="pcap-state"><span class="dot"></span><span id="pcap-state-text">Upload a saved capture to analyze it</span></div>
+    </div>
+    <a class="btn line hidden" id="export" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Export report (PDF)</a>
+  </div>
+
+  <label class="drop" id="drop">
+    <span class="drop-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M9 15l3-3 3 3M12 12v6"/></svg>
+    </span>
+    <h2 id="drop-title">Drop a capture file here, or click to choose one</h2>
+    <p id="drop-sub">Supports .pcap, .pcapng and .cap files up to 100 MB</p>
+    <input type="file" id="file" accept=".pcap,.pcapng,.cap">
+  </label>
+  <p class="msg" id="msg" role="alert"></p>
+
+  <div id="results" class="hidden">
+    <div class="stats">
+      <div class="panel stat"><h2>Total packets</h2><p id="s-total">0</p></div>
+      <div class="panel stat"><h2>Data size</h2><p id="s-bytes">0</p></div>
+      <div class="panel stat"><h2>Duration</h2><p id="s-dur">0</p></div>
+      <div class="panel stat"><h2>Average packet size</h2><p id="s-avg">0</p></div>
+    </div>
+    <div class="panel alerts-box" id="alerts-box">
+      <div class="alerts-head"><h2>Detected threats</h2><span class="count" id="alert-count">0</span></div>
+      <div class="alerts-list" id="alerts-list"></div>
+    </div>
+    <div class="charts">
+      <div class="panel chart"><div class="chart-head"><h2>Traffic timeline</h2><span class="chart-meta">Packets / sec</span></div><div class="box"><canvas id="c-line"></canvas></div></div>
+      <div class="panel chart"><div class="chart-head"><h2>Protocols</h2><span class="chart-meta">Breakdown</span></div><div class="box"><canvas id="c-proto"></canvas></div></div>
+      <div class="panel chart"><div class="chart-head"><h2>Top destination ports</h2><span class="chart-meta">Top 10</span></div><div class="box"><canvas id="c-ports"></canvas></div></div>
+      <div class="panel chart"><div class="chart-head"><h2>Packet sizes</h2><span class="chart-meta">Bytes</span></div><div class="box"><canvas id="c-sizes"></canvas></div></div>
+    </div>
+    <div class="two">
+      <div class="panel chart"><div class="chart-head"><h2>Top sources</h2><span class="chart-meta">Top 10 IPs</span></div><table class="tbl"><thead><tr><th>IP address</th><th class="r">Packets</th></tr></thead><tbody id="t-src"></tbody></table></div>
+      <div class="panel chart"><div class="chart-head"><h2>Top destinations</h2><span class="chart-meta">Top 10 IPs</span></div><table class="tbl"><thead><tr><th>IP address</th><th class="r">Packets</th></tr></thead><tbody id="t-dst"></tbody></table></div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+const $ = id => document.getElementById(id);
+const drop = $('drop'), fileInput = $('file'), msg = $('msg');
+const charts = { line: NT.line($('c-line'), '#22f099'), proto: NT.doughnut($('c-proto')), ports: NT.bar($('c-ports'), '#35e0ff'), sizes: NT.bar($('c-sizes'), '#4f86ff') };
+
+fileInput.addEventListener('change', () => fileInput.files[0] && upload(fileInput.files[0]));
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
+
+async function upload(file) {
+  msg.textContent = '';
+  drop.classList.add('loading');
+  $('drop-title').textContent = `Analyzing ${file.name}...`;
+  $('drop-sub').textContent = 'Parsing packets and running ML anomaly detection.';
+  $('pcap-state').className = 'state live';
+  $('pcap-state-text').textContent = `Analyzing ${file.name}`;
+  const form = new FormData(); form.append('file', file);
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', headers: csrfHeaders(), body: form });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Upload failed.');
+    render(data.id, data.result);
+    $('drop-title').textContent = `Analyzed ${data.result.filename}`;
+    $('drop-sub').textContent = 'Drop another file or click to analyze a different capture.';
+    $('pcap-state').className = 'state live';
+    $('pcap-state-text').textContent = `Showing report for ${data.result.filename}`;
+    toast(`Analyzed ${data.result.total_packets.toLocaleString()} packets in ${data.result.filename}`, 'ok');
+  } catch (err) {
+    msg.className = 'msg'; msg.textContent = err.message;
+    $('drop-title').textContent = 'Drop a capture file here, or click to choose one';
+    $('drop-sub').textContent = 'Supports .pcap, .pcapng and .cap files up to 100 MB';
+    $('pcap-state').className = 'state off';
+    $('pcap-state-text').textContent = 'Analysis failed';
+  }
+  drop.classList.remove('loading');
+  fileInput.value = '';
+}
+
+function render(id, r) {
+  $('results').classList.remove('hidden');
+  $('export').classList.remove('hidden'); $('export').href = '/export/pcap/' + id;
+  $('s-total').textContent = r.total_packets.toLocaleString();
+  $('s-bytes').textContent = NT.bytes(r.total_bytes);
+  $('s-dur').textContent = r.duration + ' s';
+  $('s-avg').textContent = r.avg_size + ' B';
+
+  $('alerts-list').innerHTML = '';
+  NT.alerts($('alerts-list'), r.alerts.slice().reverse());
+  $('alert-count').textContent = r.alerts.length;
+  $('alerts-box').classList.toggle('hot', r.alerts.length > 0);
+
+  NT.set(charts.line, r.timeline.labels, r.timeline.values);
+  NT.set(charts.proto, Object.keys(r.protocols), Object.values(r.protocols));
+  NT.set(charts.ports, Object.keys(r.ports), Object.values(r.ports));
+  NT.set(charts.sizes, Object.keys(r.sizes), Object.values(r.sizes));
+  NT.rows($('t-src'), r.talkers); NT.rows($('t-dst'), r.destinations);
+}
+</script>
+{% endblock %}

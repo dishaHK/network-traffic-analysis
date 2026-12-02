@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Live capture | Network Traffic Analysis{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="top">
+    <div>
+      <h1>Live capture</h1>
+      <div class="state" id="state"><span class="dot"></span><span id="state-text">Connecting to server</span></div>
+    </div>
+    <div class="controls">
+      <label class="toggle"><input type="checkbox" id="demo"> Simulated traffic</label>
+      <button class="btn primary" id="start-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Start capture</button>
+      <button class="btn stop" id="stop-btn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop capture</button>
+      <button class="btn line" id="export-btn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Export report (PDF)</button>
+    </div>
+  </div>
+  <p class="note" id="note"></p>
+
+  <div class="stats">
+    <div class="panel stat"><h2>Total packets</h2><p id="total-packets">0</p><span class="stat-sub" id="cap-mode-sub">Ready to stream</span></div>
+    <div class="panel stat"><h2>Packets per second</h2><p id="pps">0</p><span class="stat-sub">Peak <b id="peak-pps">0</b> pkt/s</span></div>
+    <div class="panel stat"><h2>Bandwidth</h2><p id="bandwidth">0 KB/s</p><span class="stat-sub">Real-time throughput</span></div>
+    <div class="panel stat"><h2>Active connections</h2><p id="connections">0</p><span class="stat-sub">30s active window</span></div>
+  </div>
+
+  <div class="panel alerts-box" id="alerts-box">
+    <div class="alerts-head"><h2>Attack alerts</h2><span class="count" id="alert-count">0</span></div>
+    <div class="alerts-list" id="alerts-list"></div>
+  </div>
+
+  <div class="charts">
+    <div class="panel chart">
+      <div class="chart-head"><h2>Traffic over the last minute</h2><span class="chart-meta">60s window</span></div>
+      <div class="box"><canvas id="c-line"></canvas><div class="empty-chart" data-empty>Waiting for capture telemetry...</div></div>
+    </div>
+    <div class="panel chart">
+      <div class="chart-head"><h2>Protocols</h2><span class="chart-meta">Distribution</span></div>
+      <div class="box"><canvas id="c-proto"></canvas><div class="empty-chart" data-empty>No protocol breakdown yet</div></div>
+    </div>
+    <div class="panel chart">
+      <div class="chart-head"><h2>Top destination ports</h2><span class="chart-meta">Top 8</span></div>
+      <div class="box"><canvas id="c-ports"></canvas><div class="empty-chart" data-empty>No port activity yet</div></div>
+    </div>
+    <div class="panel chart">
+      <div class="chart-head"><h2>Top sources</h2><span class="chart-meta">Top 5 IPs</span></div>
+      <table class="tbl"><thead><tr><th>IP address</th><th class="r">Packets</th></tr></thead><tbody id="talkers"><tr><td colspan="2" class="muted">No data yet</td></tr></tbody></table>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io({ transports: ['polling'] });
+const startBtn = $('start-btn'), stopBtn = $('stop-btn'), exportBtn = $('export-btn'), demo = $('demo');
+const stateBox = $('state'), stateText = $('state-text'), alertsBox = $('alerts-box'), note = $('note');
+const empties = Array.from(document.querySelectorAll('[data-empty]'));
+const charts = { line: NT.line($('c-line'), '#22f099'), proto: NT.doughnut($('c-proto')), ports: NT.bar($('c-ports'), '#35e0ff') };
+let running = false, total = 0, peakPps = 0, startedAt = null, elapsedTimer = null;
+
+function fmtElapsed(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+function setState(cls, text) { stateBox.className = 'state ' + cls; stateText.textContent = text; }
+function setUi(r) { running = r; startBtn.disabled = r; stopBtn.disabled = !r; demo.disabled = r; exportBtn.disabled = r || total === 0; }
+function setStat(id, value) { $(id).textContent = value; }
+function setEmpties(show) { empties.forEach(el => el.classList.toggle('hidden', !show)); }
+
+socket.on('connect', () => { if (!running) setState('', 'Connected. Ready to capture.'); });
+socket.on('connect_error', () => setState('off', 'Cannot connect to server'));
+socket.on('disconnect', () => {
+  clearInterval(elapsedTimer);
+  setState('off', 'Disconnected from server');
+});
+
+socket.on('capture_status', s => {
+  setUi(s.running);
+  clearInterval(elapsedTimer);
+  if (s.running) {
+    const label = s.mode === 'demo' ? 'Capturing simulated traffic' : 'Capturing live traffic';
+    $('cap-mode-sub').textContent = s.mode === 'demo' ? 'Simulated feed active' : 'Live Npcap sniffer active';
+    startedAt = Date.now();
+    setState('live', `${label} · 00:00`);
+    elapsedTimer = setInterval(() => {
+      if (running) setState('live', `${label} · ${fmtElapsed(Math.floor((Date.now() - startedAt) / 1000))}`);
+    }, 1000);
+  } else {
+    $('cap-mode-sub').textContent = total ? 'Capture finished' : 'Ready to stream';
+    setState('', total ? 'Capture stopped. You can export the report.' : 'Ready to capture.');
+  }
+  note.textContent = s.message || '';
+});
+
+startBtn.addEventListener('click', () => {
+  if (!socket.connected) {
+    toast('Not connected to server yet. Refresh the page if this persists.', 'err');
+    return;
+  }
+  total = 0; peakPps = 0;
+  ['total-packets', 'pps', 'connections', 'peak-pps'].forEach(id => setStat(id, 0));
+  setStat('bandwidth', '0 KB/s');
+  $('alert-count').textContent = '0'; $('alerts-list').innerHTML = ''; alertsBox.classList.remove('hot');
+  NT.rows($('talkers'), {});
+  Object.values(charts).forEach(c => NT.set(c, [], []));
+  setEmpties(true);
+  note.textContent = '';
+  socket.emit('start_capture', { demo: demo.checked });
+});
+stopBtn.addEventListener('click', () => socket.emit('stop_capture'));
+
+exportBtn.addEventListener('click', async () => {
+  try {
+    const res = await fetch('/export/live');
+    if (!res.ok) { const d = await res.json(); throw new Error(d.message || 'Export failed'); }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `live_capture_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+  } catch (err) { toast(err.message, 'err'); }
+});
+
+socket.on('update_stats', d => {
+  total = d.total_packets;
+  if (d.pps > peakPps) { peakPps = d.pps; setStat('peak-pps', peakPps.toLocaleString()); }
+  setStat('total-packets', d.total_packets.toLocaleString());
+  setStat('pps', d.pps); setStat('bandwidth', d.bandwidth); setStat('connections', d.connections);
+  if (total > 0) setEmpties(false);
+  NT.set(charts.line, d.timeline.map((_, i) => `${i - d.timeline.length + 1}s`), d.timeline);
+  NT.set(charts.proto, Object.keys(d.protocols), Object.values(d.protocols));
+  NT.set(charts.ports, Object.keys(d.ports), Object.values(d.ports));
+  NT.rows($('talkers'), d.talkers);
+});
+
+socket.on('dos_alert', d => {
+  NT.alerts($('alerts-list'), d.alerts);
+  d.alerts.filter(a => a.severity === 'High').forEach(a => toast(a.type + ' from ' + a.ip, 'err'));
+  $('alert-count').textContent = parseInt($('alert-count').textContent) + d.alerts.length;
+  alertsBox.classList.add('hot');
+  setTimeout(() => alertsBox.classList.remove('hot'), 2500);
+});
+</script>
+{% endblock %}

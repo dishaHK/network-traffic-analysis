@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Log in | Network Traffic Analysis{% endblock %}
+{% block content %}
+<div class="auth">
+  <main class="card" id="card">
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l7 3.5v6c0 5-3.2 8.7-7 10.5-3.8-1.8-7-5.5-7-10.5v-6L12 2z"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/></svg>
+      </span>
+      <span>NetPulse</span>
+      <span class="brand-sub">SOC</span>
+    </div>
+    <div class="status"><span class="dot"></span>Secure session</div>
+    <h1>Welcome back</h1>
+    <p class="sub">Log in to capture and analyze network traffic.</p>
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="email">Email address</label>
+        <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="pw">Password</label>
+        <div class="wrap">
+          <input type="password" id="pw" class="has-eye" placeholder="Your password" autocomplete="current-password" required>
+          <button type="button" class="eye" id="eye" aria-label="Show password">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="msg" id="msg" role="alert"></p>
+      <button type="submit" class="btn primary" id="btn">Log in</button>
+    </form>
+    <p class="foot">New here? <a href="/signup">Create an account</a></p>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const pw = document.getElementById('pw'), eye = document.getElementById('eye');
+const msg = document.getElementById('msg'), btn = document.getElementById('btn'), card = document.getElementById('card');
+
+eye.addEventListener('click', () => {
+  const show = pw.type === 'password';
+  pw.type = show ? 'text' : 'password';
+  eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  eye.style.color = show ? 'var(--cyan)' : '';
+});
+
+function fail(text) {
+  msg.className = 'msg'; msg.textContent = text;
+  card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+}
+
+document.getElementById('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = document.getElementById('email').value.trim();
+  if (!email.includes('@')) return fail('Enter a valid email address.');
+  if (!pw.value) return fail('Enter your password.');
+  btn.disabled = true; btn.textContent = 'Logging in...'; msg.textContent = '';
+  try {
+    const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw.value }) });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      msg.className = 'msg ok'; msg.textContent = 'Login successful. Opening your home page...';
+      setTimeout(() => location.href = '/home', 500);
+    } else {
+      fail(data.message || 'Login failed.');
+      btn.disabled = false; btn.textContent = 'Log in';
+    }
+  } catch (err) {
+    fail('Cannot reach the server. Make sure main.py is running.');
+    btn.disabled = false; btn.textContent = 'Log in';
+  }
+});
+</script>
+{% endblock %}

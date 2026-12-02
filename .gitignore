@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/
+uploads/
+*.db
+*.sqlite3
+*.pcap
+*.pcapng
+.vscode/
+.idea/
+.DS_Store
