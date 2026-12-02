@@ -96,4 +96,4 @@ Open **http://127.0.0.1:5000**, create an account, and log in. To try PCAP analy
 
 ## Author
 
-Disha Harshini K | [LinkedIn](www.linkedin.com/in/disha-harshini-k)
+Disha Harshini K | [LinkedIn](https://www.linkedin.com/in/disha-harshini-k)
